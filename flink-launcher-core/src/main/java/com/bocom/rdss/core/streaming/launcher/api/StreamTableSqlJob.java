@@ -19,7 +19,7 @@ package com.bocom.rdss.core.streaming.launcher.api;
 
 import com.bocom.rdss.core.streaming.launcher.context.DataStreamEnvConfigFunction;
 import com.bocom.rdss.core.streaming.launcher.context.TableSqlEnvConfigFunction;
-import com.bocom.rdss.core.streaming.launcher.runtime.StreamTableSqlJobRuntime;
+import com.bocom.rdss.core.streaming.launcher.runtime.StreamTableJobRuntime;
 
 public interface StreamTableSqlJob extends StreamParkJob {
 
@@ -39,11 +39,11 @@ public interface StreamTableSqlJob extends StreamParkJob {
   }
 
   /** 两套上下文都创建完成后执行。 */
-  default void init(StreamTableSqlJobRuntime runtime) throws Exception {}
+  default void init(StreamTableJobRuntime runtime) throws Exception {}
 
   /** 业务主逻辑，适合流表混合场景。 */
-  void handle(StreamTableSqlJobRuntime runtime) throws Exception;
+  void handle(StreamTableJobRuntime runtime) throws Exception;
 
   /** 作业结束前的收尾钩子。 */
-  default void destroy(StreamTableSqlJobRuntime runtime) throws Exception {}
+  default void destroy(StreamTableJobRuntime runtime) throws Exception {}
 }

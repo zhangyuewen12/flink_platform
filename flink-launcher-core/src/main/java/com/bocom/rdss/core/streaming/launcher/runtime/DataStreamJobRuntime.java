@@ -19,17 +19,17 @@ package com.bocom.rdss.core.streaming.launcher.runtime;
 
 import com.bocom.rdss.core.streaming.launcher.connector.SinkFactory;
 import com.bocom.rdss.core.streaming.launcher.connector.SourceFactory;
-import com.bocom.rdss.core.streaming.launcher.context.DataStreamContext;
+import com.bocom.rdss.core.streaming.launcher.context.DataStreamJobContext;
 
 import org.apache.flink.api.connector.sink2.Sink;
 import org.apache.flink.api.connector.source.Source;
 
-public class DataStreamJobRuntime extends JobRuntime<DataStreamContext> {
+public class DataStreamJobRuntime extends JobRuntime<DataStreamJobContext> {
 
-  public final DataStreamContext env;
+  public final DataStreamJobContext env;
 
   /** Wraps DataStreamContext so business jobs can access env, params, sources, and sinks. */
-  public DataStreamJobRuntime(DataStreamContext context) {
+  public DataStreamJobRuntime(DataStreamJobContext context) {
     super(context, context.parameter());
     this.env = context;
   }

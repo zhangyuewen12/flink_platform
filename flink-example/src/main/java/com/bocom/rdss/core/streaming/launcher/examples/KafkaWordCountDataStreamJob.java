@@ -17,7 +17,7 @@
 
 package com.bocom.rdss.core.streaming.launcher.examples;
 
-import com.bocom.rdss.core.streaming.launcher.api.AbstractSimpleDataStreamJob;
+import com.bocom.rdss.core.streaming.launcher.api.AbstractConfiguredSourceSinkDataStreamJob;
 import com.bocom.rdss.core.streaming.launcher.api.StreamParkJob;
 import com.bocom.rdss.core.streaming.launcher.runtime.DataStreamJobRuntime;
 
@@ -33,7 +33,7 @@ import java.util.Locale;
 
 /** Reads text from Kafka, computes word count, and writes the result back to Kafka. */
 @AutoService(StreamParkJob.class)
-public class KafkaWordCountDataStreamJob extends AbstractSimpleDataStreamJob<String, String> {
+public class KafkaWordCountDataStreamJob extends AbstractConfiguredSourceSinkDataStreamJob<String, String> {
 
   private static final Logger LOG = LoggerFactory.getLogger(KafkaWordCountDataStreamJob.class);
 

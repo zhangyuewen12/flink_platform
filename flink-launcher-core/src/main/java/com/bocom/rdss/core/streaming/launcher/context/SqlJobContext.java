@@ -33,12 +33,12 @@ import org.apache.flink.table.api.TableResult;
  *
  * <p>这里采用组合而不是继承，保留常用快捷方法，同时允许业务侧通过 `tableEnv()` 获取原生 TableEnvironment。
  */
-public class TableSqlContext {
+public class SqlJobContext {
 
   private final ParameterTool parameter;
   private final TableEnvironment tableEnvironment;
 
-  public TableSqlContext(TableSqlEnvConfig config) {
+  public SqlJobContext(TableSqlEnvConfig config) {
     LauncherConfiguration configuration = LauncherConfigurationLoader.loadTable(config.args());
     this.parameter = configuration.runtimeParameters();
     EnvironmentSettings settings =

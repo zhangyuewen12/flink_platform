@@ -17,14 +17,14 @@
 
 package com.bocom.rdss.core.streaming.launcher.api;
 
-import com.bocom.rdss.core.streaming.launcher.runtime.TableSqlJobRuntime;
+import com.bocom.rdss.core.streaming.launcher.runtime.SqlJobRuntime;
 import com.bocom.rdss.core.streaming.launcher.sql.TableSqlExecutor;
 
 /** Built-in job for running SQL scripts under stream/{jobName}/sql without user Java code. */
 public class ConfigDrivenTableSqlJob extends AbstractTableSqlJob {
 
   @Override
-  public void init(TableSqlJobRuntime runtime) {
+  public void init(SqlJobRuntime runtime) {
     TableSqlExecutor.requireJobSqlResources(runtime.parameter());
   }
 }

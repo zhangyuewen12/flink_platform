@@ -18,7 +18,7 @@
 package com.bocom.rdss.core.streaming.launcher.api;
 
 public enum JobType {
-  STREAMING,
-  TABLE,
+  DATA_STREAM,
+  SQL,
   STREAM_TABLE
 }

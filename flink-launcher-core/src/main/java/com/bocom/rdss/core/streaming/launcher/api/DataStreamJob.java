@@ -29,7 +29,7 @@ public interface DataStreamJob extends StreamParkJob {
 
   @Override
   default JobType jobType() {
-    return JobType.STREAMING;
+    return JobType.DATA_STREAM;
   }
 
   /** 在创建 DataStreamContext 之前执行统一配置。 */

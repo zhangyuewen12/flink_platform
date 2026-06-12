@@ -40,19 +40,19 @@ import org.apache.flink.types.Row;
  * <p>它在本地 Java DataStreamContext 之上组合 StreamTableEnvironment，并保留“只有真的转成 DataStream 才统一
  * execute”这一点，尽量贴近 StreamPark 原有行为。
  */
-public class StreamTableSqlContext extends DataStreamContext {
+public class StreamTableJobContext extends DataStreamJobContext {
 
   private final StreamTableEnvironment streamTableEnvironment;
   private boolean convertedToDataStream;
 
-  public StreamTableSqlContext(StreamTableSqlEnvConfig config) {
+  public StreamTableJobContext(StreamTableSqlEnvConfig config) {
     this(
         LauncherConfigurationLoader.loadStreamTable(config.args()),
         config.streamConfig(),
         config.tableConfig());
   }
 
-  private StreamTableSqlContext(
+  private StreamTableJobContext(
       LauncherConfiguration configuration,
       DataStreamEnvConfigFunction streamConfig,
       TableSqlEnvConfigFunction tableConfig) {
@@ -71,7 +71,7 @@ public class StreamTableSqlContext extends DataStreamContext {
     return streamTableEnvironment;
   }
 
-  public DataStreamContext streamEnv() {
+  public DataStreamJobContext streamEnv() {
     return this;
   }
 

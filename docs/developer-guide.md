@@ -110,7 +110,7 @@ String env = runtime.parameter().get("env", "local");
 
 DataStream 作业适合 Java/Scala API 编写的流处理任务。
 
-### 4.1 简化开发：继承 AbstractSimpleDataStreamJob
+### 4.1 简化开发：继承 AbstractConfiguredSourceSinkDataStreamJob
 
 适合“一个配置化 source -> transform -> 一个配置化 sink”的常见场景。
 
@@ -119,7 +119,7 @@ DataStream 作业适合 Java/Scala API 编写的流处理任务。
 ```java
 package com.bocom.rdss.core.streaming.launcher.examples;
 
-import com.bocom.rdss.core.streaming.launcher.api.AbstractSimpleDataStreamJob;
+import com.bocom.rdss.core.streaming.launcher.api.AbstractConfiguredSourceSinkDataStreamJob;
 import com.bocom.rdss.core.streaming.launcher.api.StreamParkJob;
 import com.bocom.rdss.core.streaming.launcher.runtime.DataStreamJobRuntime;
 
@@ -127,7 +127,7 @@ import com.google.auto.service.AutoService;
 import org.apache.flink.streaming.api.datastream.DataStream;
 
 @AutoService(StreamParkJob.class)
-public class MyWordCountJob extends AbstractSimpleDataStreamJob<String, String> {
+public class MyWordCountJob extends AbstractConfiguredSourceSinkDataStreamJob<String, String> {
 
   @Override
   public String flinkJobName() {
@@ -173,13 +173,15 @@ destroy()             作业结束前释放资源
 
 如果 YAML 中只有一个 source 和一个 sink，可以不覆盖 `sourceId()` 和 `sinkId()`，框架会自动推断。
 
-### 4.2 完整开发：实现 DataStreamJob
+### 4.2 完整开发：继承 AbstractManualSourceSinkDataStreamJob 或实现 DataStreamJob
 
 适合多 source、多 sink、自定义拓扑或不希望框架自动挂载 sink 的场景。
 
 ```java
+import com.bocom.rdss.core.streaming.launcher.api.AbstractManualSourceSinkDataStreamJob;
+
 @AutoService(StreamParkJob.class)
-public class MyDataStreamJob implements DataStreamJob {
+public class MyDataStreamJob extends AbstractManualSourceSinkDataStreamJob {
 
   @Override
   public String flinkJobName() {
@@ -511,6 +513,8 @@ flink-example/target/flink-example-1.0-SNAPSHOT-job.jar
 ```
 
 `flink-example-1.0-SNAPSHOT.jar` 是普通业务 jar，只包含 example 模块自身 class 和资源；`flink-example-1.0-SNAPSHOT-job.jar` 是 shade 后的提交 jar，包含 `flink-launcher-core` 中的统一入口类和运行所需依赖。
+
+注意：job jar 不应打入 Flink runtime/client 运行时类，例如 `flink-runtime`、`flink-clients`、`flink-streaming-java`。这些类由 Flink 集群提供；如果打进业务 fat jar，YARN Application 模式下容易出现 `No ExecutorFactory found` 或 Kafka Source 反序列化 `ClassCastException` 等 classloader 冲突。
 
 提交到集群时需要确保 `flink-launcher-core` 和业务依赖在运行 classpath 中。常见做法：
 

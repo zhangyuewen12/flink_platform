@@ -18,8 +18,8 @@
 package com.bocom.rdss.core.streaming.launcher.sql;
 
 import com.bocom.rdss.core.streaming.launcher.context.LauncherConfigurationLoader;
-import com.bocom.rdss.core.streaming.launcher.runtime.StreamTableSqlJobRuntime;
-import com.bocom.rdss.core.streaming.launcher.runtime.TableSqlJobRuntime;
+import com.bocom.rdss.core.streaming.launcher.runtime.StreamTableJobRuntime;
+import com.bocom.rdss.core.streaming.launcher.runtime.SqlJobRuntime;
 
 import org.apache.flink.api.java.utils.ParameterTool;
 import org.apache.flink.table.api.StatementSet;
@@ -57,7 +57,7 @@ public final class TableSqlExecutor {
 
   private TableSqlExecutor() {}
 
-  public static int executeDiscoveredSql(TableSqlJobRuntime runtime) throws IOException {
+  public static int executeDiscoveredSql(SqlJobRuntime runtime) throws IOException {
     return executeSqlPath(
         runtime.parameter(),
         new SqlExecutionContext() {
@@ -78,7 +78,7 @@ public final class TableSqlExecutor {
         });
   }
 
-  public static int executeDiscoveredSql(StreamTableSqlJobRuntime runtime) throws IOException {
+  public static int executeDiscoveredSql(StreamTableJobRuntime runtime) throws IOException {
     return executeSqlPath(
         runtime.parameter(),
         new SqlExecutionContext() {

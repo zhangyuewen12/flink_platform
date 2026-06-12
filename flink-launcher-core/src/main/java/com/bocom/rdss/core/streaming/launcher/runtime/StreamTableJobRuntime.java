@@ -15,6 +15,20 @@
  * limitations under the License.
  */
 
-package com.bocom.rdss.core.streaming.launcher.api;
+package com.bocom.rdss.core.streaming.launcher.runtime;
 
-public abstract class AbstractDataStreamJob implements DataStreamJob {}
+import com.bocom.rdss.core.streaming.launcher.context.DataStreamJobContext;
+import com.bocom.rdss.core.streaming.launcher.context.StreamTableJobContext;
+
+public class StreamTableJobRuntime extends JobRuntime<StreamTableJobContext> {
+
+  public final DataStreamJobContext streamEnv;
+  public final StreamTableJobContext tableEnv;
+
+  /** 封装 StreamTableSqlContext，便于业务侧统一访问流表两套上下文。 */
+  public StreamTableJobRuntime(StreamTableJobContext context) {
+    super(context, context.parameter());
+    this.streamEnv = context.streamEnv();
+    this.tableEnv = context;
+  }
+}

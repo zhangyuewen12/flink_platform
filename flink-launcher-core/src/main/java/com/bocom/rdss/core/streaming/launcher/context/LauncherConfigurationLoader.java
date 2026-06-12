@@ -269,11 +269,11 @@ public final class LauncherConfigurationLoader {
     switch (normalized) {
       case "datastream":
       case "streaming":
-        return JobType.STREAMING;
+        return JobType.DATA_STREAM;
       case "flinksql":
       case "sql":
       case "table":
-        return JobType.TABLE;
+        return JobType.SQL;
       case "streamtable":
       case "streamtablesql":
         return JobType.STREAM_TABLE;

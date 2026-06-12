@@ -17,14 +17,14 @@
 
 package com.bocom.rdss.core.streaming.launcher.api;
 
-import com.bocom.rdss.core.streaming.launcher.runtime.StreamTableSqlJobRuntime;
+import com.bocom.rdss.core.streaming.launcher.runtime.StreamTableJobRuntime;
 import com.bocom.rdss.core.streaming.launcher.sql.TableSqlExecutor;
 
 /** Template for jobs that build DataStream views first and then execute sorted job SQL scripts. */
 public abstract class AbstractSqlDrivenStreamTableJob extends AbstractStreamTableSqlJob {
 
   @Override
-  public final void handle(StreamTableSqlJobRuntime runtime) throws Exception {
+  public final void handle(StreamTableJobRuntime runtime) throws Exception {
     TableSqlExecutor.requireJobSqlResources(runtime.parameter());
     registerViews(runtime);
     beforeSql(runtime);
@@ -32,9 +32,9 @@ public abstract class AbstractSqlDrivenStreamTableJob extends AbstractStreamTabl
     afterSql(runtime);
   }
 
-  protected abstract void registerViews(StreamTableSqlJobRuntime runtime) throws Exception;
+  protected abstract void registerViews(StreamTableJobRuntime runtime) throws Exception;
 
-  protected void beforeSql(StreamTableSqlJobRuntime runtime) throws Exception {}
+  protected void beforeSql(StreamTableJobRuntime runtime) throws Exception {}
 
-  protected void afterSql(StreamTableSqlJobRuntime runtime) throws Exception {}
+  protected void afterSql(StreamTableJobRuntime runtime) throws Exception {}
 }

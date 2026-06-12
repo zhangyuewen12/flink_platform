@@ -18,13 +18,13 @@
 package com.bocom.rdss.core.streaming.launcher.api;
 
 import com.bocom.rdss.core.streaming.launcher.context.TableSqlEnvConfigFunction;
-import com.bocom.rdss.core.streaming.launcher.runtime.TableSqlJobRuntime;
+import com.bocom.rdss.core.streaming.launcher.runtime.SqlJobRuntime;
 
 public interface TableSqlJob extends StreamParkJob {
 
   @Override
   default JobType jobType() {
-    return JobType.TABLE;
+    return JobType.SQL;
   }
 
   /** 在创建 TableSqlContext 之前执行统一配置。 */
@@ -33,7 +33,7 @@ public interface TableSqlJob extends StreamParkJob {
   }
 
   /** 上下文创建完成后执行，适合注册函数、校验参数等。 */
-  default void init(TableSqlJobRuntime runtime) throws Exception {}
+  default void init(SqlJobRuntime runtime) throws Exception {}
 
   /** 是否启用框架内置的 SQL 目录扫描与顺序执行能力。 */
   default boolean autoExecuteSqlFiles() {
@@ -41,8 +41,8 @@ public interface TableSqlJob extends StreamParkJob {
   }
 
   /** 业务主逻辑，通常在这里执行 SQL 或 Table API。 */
-  default void handle(TableSqlJobRuntime runtime) throws Exception {}
+  default void handle(SqlJobRuntime runtime) throws Exception {}
 
   /** 作业结束前的收尾钩子。 */
-  default void destroy(TableSqlJobRuntime runtime) throws Exception {}
+  default void destroy(SqlJobRuntime runtime) throws Exception {}
 }

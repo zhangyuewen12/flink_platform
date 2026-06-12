@@ -71,14 +71,14 @@ final class KafkaSourceProvider implements SourceProvider {
     String mode = config.get("startup.mode", "latest").toLowerCase(Locale.ROOT);
     switch (mode) {
       case "earliest":
-        return OffsetsInitializer.earliest();
+        return KafkaOffsetsInitializers.earliest();
       case "committed-offsets":
       case "group-offsets":
-        return OffsetsInitializer.committedOffsets();
+        return KafkaOffsetsInitializers.committedOffsets();
       case "timestamp":
         return OffsetsInitializer.timestamp(Long.parseLong(config.require("startup.timestamp")));
       case "latest":
-        return OffsetsInitializer.latest();
+        return KafkaOffsetsInitializers.latest();
       default:
         throw new IllegalArgumentException(
             "Unsupported kafka startup.mode: "

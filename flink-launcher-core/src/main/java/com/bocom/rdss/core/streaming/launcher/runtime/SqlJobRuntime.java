@@ -17,18 +17,15 @@
 
 package com.bocom.rdss.core.streaming.launcher.runtime;
 
-import com.bocom.rdss.core.streaming.launcher.context.DataStreamContext;
-import com.bocom.rdss.core.streaming.launcher.context.StreamTableSqlContext;
+import com.bocom.rdss.core.streaming.launcher.context.SqlJobContext;
 
-public class StreamTableSqlJobRuntime extends JobRuntime<StreamTableSqlContext> {
+public class SqlJobRuntime extends JobRuntime<SqlJobContext> {
 
-  public final DataStreamContext streamEnv;
-  public final StreamTableSqlContext tableEnv;
+  public final SqlJobContext tableEnv;
 
-  /** 封装 StreamTableSqlContext，便于业务侧统一访问流表两套上下文。 */
-  public StreamTableSqlJobRuntime(StreamTableSqlContext context) {
+  /** 封装 TableSqlContext，便于业务侧统一取环境和参数。 */
+  public SqlJobRuntime(SqlJobContext context) {
     super(context, context.parameter());
-    this.streamEnv = context.streamEnv();
     this.tableEnv = context;
   }
 }

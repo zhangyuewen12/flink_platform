@@ -39,20 +39,20 @@ import java.util.Objects;
  * <p>它包装 Flink 通过 {@link StreamExecutionEnvironment#getExecutionEnvironment} 创建的环境，确保
  * YARN Application 等部署模式可以使用 Flink 注入的上下文 executor。
  */
-public class DataStreamContext {
+public class DataStreamJobContext {
 
-  private static final Logger LOG = LoggerFactory.getLogger(DataStreamContext.class);
+  private static final Logger LOG = LoggerFactory.getLogger(DataStreamJobContext.class);
 
   private final StreamExecutionEnvironment env;
   private final ParameterTool parameter;
   private final SourceFactory source;
   private final SinkFactory sink;
 
-  public DataStreamContext(DataStreamEnvConfig config) {
+  public DataStreamJobContext(DataStreamEnvConfig config) {
     this(LauncherConfigurationLoader.loadStreaming(config.args()), config.conf());
   }
 
-  protected DataStreamContext(
+  protected DataStreamJobContext(
       LauncherConfiguration configuration, DataStreamEnvConfigFunction configFunction) {
     this.env = StreamExecutionEnvironment.getExecutionEnvironment(configuration.flinkConfiguration());
     this.parameter = configuration.runtimeParameters();
