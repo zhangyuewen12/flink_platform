@@ -54,8 +54,9 @@ public interface SimpleDataStreamJob<IN, OUT> extends DataStreamJob {
 
   @Override
   default void handle(DataStreamJobRuntime runtime) throws Exception {
-    String resolvedSourceId = resolveConfiguredId(sourceId(), runtime.source().ids(), "source");
-    String resolvedSinkId = resolveConfiguredId(sinkId(), runtime.sink().ids(), "sink");
+    String resolvedSourceId =
+        resolveConfiguredId(sourceId(), runtime.source().enabledIds(), "source");
+    String resolvedSinkId = resolveConfiguredId(sinkId(), runtime.sink().enabledIds(), "sink");
     DataStream<IN> input =
         runtime.env.fromSource(
             runtime.source(resolvedSourceId, inputType()), watermarkStrategy(), resolvedSourceId);

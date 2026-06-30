@@ -18,9 +18,12 @@
 package com.bocom.rdss.core.streaming.launcher.runtime;
 
 import com.bocom.rdss.core.streaming.launcher.entry.UnifiedJobMain;
+import com.bocom.rdss.core.streaming.launcher.sql.JobSqlLoader;
 
 import org.apache.flink.api.java.utils.ParameterTool;
 
+import java.io.IOException;
+import java.util.List;
 import java.util.Objects;
 
 public abstract class JobRuntime<C> {
@@ -70,5 +73,20 @@ public abstract class JobRuntime<C> {
   /** 判断参数是否存在。 */
   public boolean has(String key) {
     return parameter.has(key);
+  }
+
+  /** 读取当前作业 stream/{jobName}/sql 下的 SQL 文件内容，不决定执行方式。 */
+  public String loadSql(String sqlFile) throws IOException {
+    return JobSqlLoader.loadJobSql(this, sqlFile);
+  }
+
+  /** 返回当前作业 stream/{jobName}/sql 下发现的 SQL 文件 classpath 路径。 */
+  public List<String> discoverSql() {
+    return JobSqlLoader.discoverJobSqlResources(this);
+  }
+
+  /** 要求当前作业至少存在一个 SQL 文件，并返回发现的 SQL 文件 classpath 路径。 */
+  public List<String> requireSql() {
+    return JobSqlLoader.requireJobSqlResources(this);
   }
 }

@@ -26,7 +26,6 @@ import org.apache.flink.api.common.JobExecutionResult;
 import org.apache.flink.api.connector.source.Source;
 import org.apache.flink.api.java.utils.ParameterTool;
 import org.apache.flink.streaming.api.datastream.DataStreamSource;
-import org.apache.flink.streaming.api.functions.source.SourceFunction;
 import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -95,14 +94,6 @@ public class DataStreamJobContext {
   @SafeVarargs
   public final <OUT> DataStreamSource<OUT> fromElements(OUT... data) {
     return env.fromElements(data);
-  }
-
-  public <OUT> DataStreamSource<OUT> addSource(SourceFunction<OUT> function) {
-    return env.addSource(function);
-  }
-
-  public <OUT> DataStreamSource<OUT> addSource(SourceFunction<OUT> function, String sourceName) {
-    return env.addSource(function, sourceName);
   }
 
   public <OUT> DataStreamSource<OUT> fromSource(

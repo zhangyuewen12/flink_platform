@@ -20,6 +20,7 @@ package com.bocom.rdss.core.streaming.launcher.context;
 import com.bocom.rdss.core.streaming.launcher.api.JobType;
 import com.bocom.rdss.core.streaming.launcher.discovery.FlinkSqlFunctionDiscovery;
 import com.bocom.rdss.core.streaming.launcher.entry.UnifiedJobMain;
+import com.bocom.rdss.core.streaming.launcher.util.ClasspathResourceUtil;
 
 import org.apache.flink.api.java.utils.ParameterTool;
 import org.apache.flink.configuration.Configuration;
@@ -263,24 +264,10 @@ public final class LauncherConfigurationLoader {
         firstNonBlank(rawConfig, JOB_TYPE_KEY, JOB_JOB_TYPE_KEY, APP_TYPE_KEY, APP_JOB_TYPE_KEY);
     if (isBlank(jobType)) {
       throw new IllegalArgumentException(
-          "Missing job.type in application config. Supported values: datastream, flinksql");
+          "Missing job.type in application config. Supported values: "
+              + JobType.supportedValues());
     }
-    String normalized = jobType.trim().toLowerCase().replace("-", "").replace("_", "");
-    switch (normalized) {
-      case "datastream":
-      case "streaming":
-        return JobType.DATA_STREAM;
-      case "flinksql":
-      case "sql":
-      case "table":
-        return JobType.SQL;
-      case "streamtable":
-      case "streamtablesql":
-        return JobType.STREAM_TABLE;
-      default:
-        throw new IllegalArgumentException(
-            "Unsupported job.type: " + jobType + ". Supported values: datastream, flinksql");
-    }
+    return JobType.fromValue(jobType);
   }
 
   private static String firstNonBlank(Map<String, String> config, String... keys) {
@@ -301,18 +288,17 @@ public final class LauncherConfigurationLoader {
     requireJobName(jobName);
 
     String resourcePath = jobConfigResourceDir(jobName) + "/application.yaml";
-    ClassLoader classLoader = LauncherConfigurationLoader.class.getClassLoader();
-    InputStream resourceStream = classLoader.getResourceAsStream(resourcePath);
-    if (resourceStream == null) {
-      throw new IllegalArgumentException(
-          "Config file not found. Please set --"
-              + UnifiedJobMain.JOB_NAME_OPTION
-              + " and provide classpath resource "
-              + resourcePath);
-    }
-
-    try (InputStream inputStream = resourceStream) {
+    try (InputStream inputStream =
+        ClasspathResourceUtil.openRequired(
+            resourcePath,
+            "Config file not found. Please set --"
+                + UnifiedJobMain.JOB_NAME_OPTION
+                + " and provide classpath resource "
+                + resourcePath,
+            LauncherConfigurationLoader.class)) {
       return readYamlConfig(inputStream);
+    } catch (IllegalArgumentException e) {
+      throw e;
     } catch (Exception e) {
       throw new IllegalArgumentException("Failed to load classpath config: " + resourcePath, e);
     }

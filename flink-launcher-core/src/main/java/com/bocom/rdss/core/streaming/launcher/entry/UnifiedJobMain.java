@@ -58,7 +58,7 @@ public final class UnifiedJobMain {
    *
    * <p>1. 只读取 --jobName，并按 stream/{jobName}/application.yaml 加载配置
    *
-   * <p>2. 如果 job.type 是 datastream，则用 jobName 通过 SPI 查找业务入口类
+   * <p>2. 如果 job.type 是 flinkstreaming，则用 jobName 通过 SPI 查找业务入口类
    *
    * <p>3. 如果 job.type 是 flinksql，则统一使用内置 FlinkSQL 执行类
    */

@@ -20,11 +20,6 @@ package com.bocom.rdss.core.streaming.launcher.api;
 import com.bocom.rdss.core.streaming.launcher.context.DataStreamEnvConfigFunction;
 import com.bocom.rdss.core.streaming.launcher.runtime.DataStreamJobRuntime;
 
-import org.apache.flink.api.connector.sink2.Sink;
-import org.apache.flink.api.connector.source.Source;
-import org.apache.flink.streaming.api.functions.sink.SinkFunction;
-import org.apache.flink.streaming.api.functions.source.SourceFunction;
-
 public interface DataStreamJob extends StreamParkJob {
 
   @Override
@@ -39,32 +34,6 @@ public interface DataStreamJob extends StreamParkJob {
 
   /** 上下文创建完成后执行，适合做前置检查或准备工作。 */
   default void init(DataStreamJobRuntime runtime) throws Exception {}
-
-  /** 创建无法通过配置文件描述的自定义 Source，可在 handle() 中直接使用。 */
-  default Source<?, ?, ?> createSource() throws Exception {
-    return null;
-  }
-
-  /** 创建无法通过配置文件描述的自定义 Sink，可在 handle() 中直接使用。 */
-  default Sink<?> createSink() throws Exception {
-    return null;
-  }
-
-  /** 创建无法通过配置文件描述的自定义 SourceFunction，可在 handle() 中直接使用。 */
-  default SourceFunction<?> createSourceFunction() throws Exception {
-    return null;
-  }
-
-  /** 创建无法通过配置文件描述的自定义 SinkFunction，可在 handle() 中直接使用。 */
-  default SinkFunction<?> createSinkFunction() throws Exception {
-    return createSinkFounction();
-  }
-
-  /** @deprecated use {@link #createSinkFunction()}. */
-  @Deprecated
-  default SinkFunction<?> createSinkFounction() throws Exception {
-    return null;
-  }
 
   /** 业务主逻辑，通常在这里构建 DataStream 拓扑。 */
   void handle(DataStreamJobRuntime runtime) throws Exception;

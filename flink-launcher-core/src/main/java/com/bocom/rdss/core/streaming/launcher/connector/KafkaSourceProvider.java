@@ -19,15 +19,17 @@ package com.bocom.rdss.core.streaming.launcher.connector;
 
 import com.bocom.rdss.core.streaming.launcher.util.PropertiesUtil;
 
-import org.apache.flink.api.common.serialization.DeserializationSchema;
-import org.apache.flink.api.common.serialization.SimpleStringSchema;
 import org.apache.flink.api.common.typeinfo.TypeInformation;
 import org.apache.flink.api.connector.source.Source;
 import org.apache.flink.connector.kafka.source.KafkaSource;
 import org.apache.flink.connector.kafka.source.KafkaSourceBuilder;
 import org.apache.flink.connector.kafka.source.enumerator.initializer.OffsetsInitializer;
+import org.apache.flink.connector.kafka.source.reader.deserializer.KafkaRecordDeserializationSchema;
+import org.apache.flink.util.Collector;
 import org.apache.kafka.clients.admin.AdminClient;
 import org.apache.kafka.clients.admin.DescribeTopicsOptions;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.kafka.common.header.Header;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -63,7 +65,7 @@ final class KafkaSourceProvider implements SourceProvider {
             .setTopics(topics)
             .setGroupId(config.get("group.id", config.id()))
             .setStartingOffsets(startingOffsets(config))
-            .setValueOnlyDeserializer(valueDeserializer(config, dataType));
+            .setDeserializer(recordDeserializer(config, dataType));
     return builder.build();
   }
 
@@ -140,31 +142,82 @@ final class KafkaSourceProvider implements SourceProvider {
         .collect(Collectors.toList());
   }
 
-  @SuppressWarnings({"unchecked", "rawtypes"})
-  private <T> DeserializationSchema<T> valueDeserializer(
+  @SuppressWarnings("unchecked")
+  private <T> KafkaRecordDeserializationSchema<T> recordDeserializer(
       ConnectorConfig config, Class<T> dataType) {
     if (String.class.equals(dataType)) {
-      return (DeserializationSchema<T>) new SimpleStringSchema();
+      return (KafkaRecordDeserializationSchema<T>)
+          new StringKafkaRecordDeserializationSchema(config.id());
     }
-    return new JsonStringDeserializationSchema(config.id(), dataType);
+    if (KafkaRecordMessage.class.equals(dataType)) {
+      return (KafkaRecordDeserializationSchema<T>) new KafkaRecordMessageDeserializationSchema();
+    }
+    return new JsonKafkaRecordDeserializationSchema<>(config.id(), dataType);
   }
 
-  static final class JsonStringDeserializationSchema<T> implements DeserializationSchema<T> {
+  static final class StringKafkaRecordDeserializationSchema
+      implements KafkaRecordDeserializationSchema<String> {
+
+    private final String sourceId;
+
+    StringKafkaRecordDeserializationSchema(String sourceId) {
+      this.sourceId = sourceId;
+    }
+
+    @Override
+    public void deserialize(ConsumerRecord<byte[], byte[]> record, Collector<String> out)
+        throws IOException {
+      byte[] value = record.value();
+      if (value == null) {
+        throw new IOException(
+            "Kafka source "
+                + sourceId
+                + " received null value at "
+                + record.topic()
+                + "-"
+                + record.partition()
+                + "@"
+                + record.offset());
+      }
+      out.collect(new String(value, StandardCharsets.UTF_8));
+    }
+
+    @Override
+    public TypeInformation<String> getProducedType() {
+      return TypeInformation.of(String.class);
+    }
+  }
+
+  static final class JsonKafkaRecordDeserializationSchema<T>
+      implements KafkaRecordDeserializationSchema<T> {
 
     private final String sourceId;
     private final Class<T> dataType;
     private transient ObjectMapper objectMapper;
 
-    JsonStringDeserializationSchema(String sourceId, Class<T> dataType) {
+    JsonKafkaRecordDeserializationSchema(String sourceId, Class<T> dataType) {
       this.sourceId = sourceId;
       this.dataType = dataType;
     }
 
     @Override
-    public T deserialize(byte[] message) throws IOException {
-      String json = new String(message, StandardCharsets.UTF_8);
+    public void deserialize(ConsumerRecord<byte[], byte[]> record, Collector<T> out)
+        throws IOException {
+      byte[] value = record.value();
+      if (value == null) {
+        throw new IOException(
+            "Kafka source "
+                + sourceId
+                + " received null JSON value at "
+                + record.topic()
+                + "-"
+                + record.partition()
+                + "@"
+                + record.offset());
+      }
+      String json = new String(value, StandardCharsets.UTF_8);
       try {
-        return objectMapper().readValue(json, dataType);
+        out.collect(objectMapper().readValue(json, dataType));
       } catch (IOException e) {
         throw new IOException(
             "Failed to deserialize Kafka source "
@@ -178,11 +231,6 @@ final class KafkaSourceProvider implements SourceProvider {
     }
 
     @Override
-    public boolean isEndOfStream(T nextElement) {
-      return false;
-    }
-
-    @Override
     public TypeInformation<T> getProducedType() {
       return TypeInformation.of(dataType);
     }
@@ -192,6 +240,41 @@ final class KafkaSourceProvider implements SourceProvider {
         objectMapper = new ObjectMapper();
       }
       return objectMapper;
+    }
+  }
+
+  static final class KafkaRecordMessageDeserializationSchema
+      implements KafkaRecordDeserializationSchema<KafkaRecordMessage> {
+
+    @Override
+    public void deserialize(
+        ConsumerRecord<byte[], byte[]> record, Collector<KafkaRecordMessage> out) {
+      out.collect(
+          new KafkaRecordMessage(
+              record.topic(),
+              record.partition(),
+              record.offset(),
+              record.timestamp(),
+              bytesToString(record.key()),
+              bytesToString(record.value()),
+              headers(record)));
+    }
+
+    @Override
+    public TypeInformation<KafkaRecordMessage> getProducedType() {
+      return TypeInformation.of(KafkaRecordMessage.class);
+    }
+
+    private String bytesToString(byte[] bytes) {
+      return bytes == null ? null : new String(bytes, StandardCharsets.UTF_8);
+    }
+
+    private java.util.Map<String, String> headers(ConsumerRecord<byte[], byte[]> record) {
+      java.util.Map<String, String> headers = new java.util.LinkedHashMap<>();
+      for (Header header : record.headers()) {
+        headers.put(header.key(), bytesToString(header.value()));
+      }
+      return headers;
     }
   }
 }

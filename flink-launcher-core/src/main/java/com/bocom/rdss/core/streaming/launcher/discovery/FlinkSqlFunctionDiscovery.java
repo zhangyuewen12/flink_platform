@@ -18,6 +18,7 @@
 package com.bocom.rdss.core.streaming.launcher.discovery;
 
 import com.bocom.rdss.core.streaming.launcher.api.FlinkSqlFunction;
+import com.bocom.rdss.core.streaming.launcher.util.ClasspathResourceUtil;
 
 import org.apache.flink.table.api.TableEnvironment;
 
@@ -40,7 +41,9 @@ public final class FlinkSqlFunctionDiscovery {
     Set<String> registeredNames = new HashSet<>();
     try {
       ServiceLoader<FlinkSqlFunction> loader =
-          ServiceLoader.load(FlinkSqlFunction.class, contextClassLoader());
+          ServiceLoader.load(
+              FlinkSqlFunction.class,
+              ClasspathResourceUtil.contextClassLoader(FlinkSqlFunctionDiscovery.class));
       for (FlinkSqlFunction function : loader) {
         String functionName = normalizeFunctionName(function.functionName());
         if (!registeredNames.add(functionName)) {
@@ -62,11 +65,4 @@ public final class FlinkSqlFunctionDiscovery {
     return functionName.trim();
   }
 
-  private static ClassLoader contextClassLoader() {
-    ClassLoader classLoader = Thread.currentThread().getContextClassLoader();
-    if (classLoader == null) {
-      classLoader = FlinkSqlFunctionDiscovery.class.getClassLoader();
-    }
-    return classLoader;
-  }
 }

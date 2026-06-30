@@ -17,8 +17,13 @@
 
 package com.bocom.rdss.core.streaming.launcher.runtime;
 
+import com.bocom.rdss.core.streaming.launcher.connector.SinkFactory;
+import com.bocom.rdss.core.streaming.launcher.connector.SourceFactory;
 import com.bocom.rdss.core.streaming.launcher.context.DataStreamJobContext;
 import com.bocom.rdss.core.streaming.launcher.context.StreamTableJobContext;
+
+import org.apache.flink.api.connector.sink2.Sink;
+import org.apache.flink.api.connector.source.Source;
 
 public class StreamTableJobRuntime extends JobRuntime<StreamTableJobContext> {
 
@@ -30,5 +35,21 @@ public class StreamTableJobRuntime extends JobRuntime<StreamTableJobContext> {
     super(context, context.parameter());
     this.streamEnv = context.streamEnv();
     this.tableEnv = context;
+  }
+
+  public SourceFactory source() {
+    return streamEnv.source();
+  }
+
+  public SinkFactory sink() {
+    return streamEnv.sink();
+  }
+
+  public <T> Source<T, ?, ?> source(String sourceId, Class<T> dataType) {
+    return source().get(sourceId, dataType);
+  }
+
+  public <T> Sink<T> sink(String sinkId, Class<T> dataType) {
+    return sink().get(sinkId, dataType);
   }
 }

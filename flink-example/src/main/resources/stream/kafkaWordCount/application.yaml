@@ -14,7 +14,7 @@
 # limitations under the License.
 
 job:
-  type: datastream
+  type: flinkstreaming
   name: kafkaWordCount
 
 flink:

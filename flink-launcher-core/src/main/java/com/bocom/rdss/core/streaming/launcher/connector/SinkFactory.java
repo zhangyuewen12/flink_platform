@@ -21,6 +21,7 @@ import org.apache.flink.api.connector.sink2.Sink;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -42,6 +43,9 @@ public final class SinkFactory {
       throw new IllegalArgumentException(
           "Sink config not found: " + sinkId + ". Available configured sinks: " + configs.keySet());
     }
+    if (!config.enabled()) {
+      throw new IllegalArgumentException("Sink config is disabled: " + sinkId);
+    }
 
     SinkProvider provider = providers.get(config.type().toLowerCase(Locale.ROOT));
     if (provider == null) {
@@ -58,6 +62,21 @@ public final class SinkFactory {
 
   public Set<String> ids() {
     return configs.keySet();
+  }
+
+  public Set<String> enabledIds() {
+    Set<String> enabledIds = new LinkedHashSet<>();
+    for (ConnectorConfig config : configs.values()) {
+      if (config.enabled()) {
+        enabledIds.add(config.id());
+      }
+    }
+    return enabledIds;
+  }
+
+  public boolean enabled(String sinkId) {
+    ConnectorConfig config = configs.get(sinkId);
+    return config != null && config.enabled();
   }
 
   private Map<String, SinkProvider> defaultProviders() {

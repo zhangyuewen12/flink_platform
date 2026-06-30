@@ -18,6 +18,7 @@
 package com.bocom.rdss.core.streaming.launcher.context;
 
 import com.bocom.rdss.core.streaming.launcher.sql.TableSqlExecutor;
+import com.bocom.rdss.core.streaming.launcher.table.BeanSchemaBuilder;
 
 import org.apache.flink.api.common.JobExecutionResult;
 import org.apache.flink.api.common.typeinfo.TypeInformation;
@@ -34,6 +35,8 @@ import org.apache.flink.table.connector.ChangelogMode;
 import org.apache.flink.table.types.AbstractDataType;
 import org.apache.flink.types.Row;
 
+import java.util.Optional;
+
 /**
  * launcher 模块内置的 Java 版 StreamTableSqlContext。
  *
@@ -41,6 +44,10 @@ import org.apache.flink.types.Row;
  * execute”这一点，尽量贴近 StreamPark 原有行为。
  */
 public class StreamTableJobContext extends DataStreamJobContext {
+
+  public static final String VIEW_FIELD_NAME_CONVERSION_ENABLED =
+      "table.view.field-name-conversion.enabled";
+  public static final String VIEW_FIELD_NAME_CONVERSION = "table.view.field-name-conversion";
 
   private final StreamTableEnvironment streamTableEnvironment;
   private boolean convertedToDataStream;
@@ -80,6 +87,18 @@ public class StreamTableJobContext extends DataStreamJobContext {
   }
 
   public <T> Table fromDataStream(DataStream<T> dataStream) {
+    Optional<Schema> schema = convertedBeanSchema(dataStream, fieldNameConversionEnabled());
+    if (schema.isPresent()) {
+      return streamTableEnvironment.fromDataStream(dataStream, schema.get());
+    }
+    return streamTableEnvironment.fromDataStream(dataStream);
+  }
+
+  public <T> Table fromDataStream(DataStream<T> dataStream, boolean convertFieldNames) {
+    Optional<Schema> schema = convertedBeanSchema(dataStream, convertFieldNames);
+    if (schema.isPresent()) {
+      return streamTableEnvironment.fromDataStream(dataStream, schema.get());
+    }
     return streamTableEnvironment.fromDataStream(dataStream);
   }
 
@@ -97,6 +116,21 @@ public class StreamTableJobContext extends DataStreamJobContext {
   }
 
   public <T> void createTemporaryView(String path, DataStream<T> dataStream) {
+    Optional<Schema> schema = convertedBeanSchema(dataStream, fieldNameConversionEnabled());
+    if (schema.isPresent()) {
+      streamTableEnvironment.createTemporaryView(path, dataStream, schema.get());
+      return;
+    }
+    streamTableEnvironment.createTemporaryView(path, dataStream);
+  }
+
+  public <T> void createTemporaryView(
+      String path, DataStream<T> dataStream, boolean convertFieldNames) {
+    Optional<Schema> schema = convertedBeanSchema(dataStream, convertFieldNames);
+    if (schema.isPresent()) {
+      streamTableEnvironment.createTemporaryView(path, dataStream, schema.get());
+      return;
+    }
     streamTableEnvironment.createTemporaryView(path, dataStream);
   }
 
@@ -178,5 +212,18 @@ public class StreamTableJobContext extends DataStreamJobContext {
     } catch (Exception e) {
       throw new IllegalArgumentException("Failed to load SQL query: " + query, e);
     }
+  }
+
+  private <T> Optional<Schema> convertedBeanSchema(
+      DataStream<T> dataStream, boolean convertFieldNames) {
+    if (!convertFieldNames) {
+      return Optional.empty();
+    }
+    return BeanSchemaBuilder.upperSnakeSchema(dataStream.getType());
+  }
+
+  private boolean fieldNameConversionEnabled() {
+    return parameter().getBoolean(VIEW_FIELD_NAME_CONVERSION_ENABLED, false)
+        || parameter().getBoolean(VIEW_FIELD_NAME_CONVERSION, false);
   }
 }

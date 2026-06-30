@@ -21,6 +21,7 @@ import org.apache.flink.api.connector.source.Source;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -45,6 +46,9 @@ public final class SourceFactory {
               + ". Available configured sources: "
               + configs.keySet());
     }
+    if (!config.enabled()) {
+      throw new IllegalArgumentException("Source config is disabled: " + sourceId);
+    }
 
     SourceProvider provider = providers.get(config.type().toLowerCase(Locale.ROOT));
     if (provider == null) {
@@ -61,6 +65,21 @@ public final class SourceFactory {
 
   public Set<String> ids() {
     return configs.keySet();
+  }
+
+  public Set<String> enabledIds() {
+    Set<String> enabledIds = new LinkedHashSet<>();
+    for (ConnectorConfig config : configs.values()) {
+      if (config.enabled()) {
+        enabledIds.add(config.id());
+      }
+    }
+    return enabledIds;
+  }
+
+  public boolean enabled(String sourceId) {
+    ConnectorConfig config = configs.get(sourceId);
+    return config != null && config.enabled();
   }
 
   private Map<String, SourceProvider> defaultProviders() {

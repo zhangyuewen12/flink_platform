@@ -56,7 +56,7 @@ flink-example/src/main/resources/stream/kafkaWordCount/application.yaml
 
 ```yaml
 job:
-  type: datastream
+  type: flinkstreaming
   name: kafkaWordCount
 
 flink:
@@ -71,7 +71,7 @@ app:
 配置会被扁平化为点分 key：
 
 ```text
-job.type=datastream
+job.type=flinkstreaming
 flink.property.parallelism.default=1
 app.env=local
 ```
@@ -91,9 +91,9 @@ sink.*            Sink 连接器配置
 支持的 `job.type`：
 
 ```text
-datastream / streaming       DataStream 作业
+flinkstreaming                DataStream 作业
 flinksql / sql / table       Flink SQL 作业
-streamtable / streamtablesql Stream + Table 混合作业
+flinkstreamtable             Stream + Table 混合作业
 ```
 
 ### 3.2 读取参数
@@ -105,6 +105,49 @@ String env = runtime.parameter().get("env", "local");
 ```
 
 `app.env` 会变成 `env`，因为框架会剥离 `app.` 前缀后放入运行参数。
+
+### 3.3 通用 SQL 文件读取
+
+SQL 文件读取不是 StreamTable 的专属能力。所有运行时对象都继承自通用 `JobRuntime`，因此 DataStream、Flink SQL、StreamTable 作业都可以在任意阶段读取当前作业目录下的 SQL 文件内容，开发者自行决定什么时候执行、用什么方式执行。
+
+默认目录：
+
+```text
+src/main/resources/stream/{jobName}/sql/*.sql
+```
+
+常用方法：
+
+```text
+runtime.loadSql("query.sql")      读取 stream/{jobName}/sql/query.sql，返回 SQL 字符串
+runtime.discoverSql()             返回当前作业 sql 目录下发现的 SQL classpath 路径
+runtime.requireSql()              要求至少存在一个 SQL 文件，否则启动时报错
+```
+
+也可以读取明确的 classpath 路径：
+
+```java
+String sql = runtime.loadSql("classpath:stream/common/sql/mysql_lookup.sql");
+```
+
+DataStream 作业中，如果 `map`、`flatMap` 或自定义函数需要访问外部 MySQL，可以在构建算子前读取 SQL 字符串，再传给函数：
+
+```java
+@Override
+public void handle(DataStreamJobRuntime runtime) throws Exception {
+  String lookupSql = runtime.loadSql("mysql_lookup.sql");
+
+  runtime.env
+      .fromSource(
+          source(runtime, "wordInput", String.class),
+          WatermarkStrategy.noWatermarks(),
+          "wordInput")
+      .map(new MysqlLookupMapFunction(lookupSql))
+      .sinkTo(sink(runtime, "wordOutput", String.class));
+}
+```
+
+这类 SQL 只负责统一管理和读取，框架不会替你判断它是 MySQL 查询、Flink SQL、DDL 还是业务模板。
 
 ## 4. DataStream 作业
 
@@ -192,14 +235,13 @@ public class MyDataStreamJob extends AbstractManualSourceSinkDataStreamJob {
   public void handle(DataStreamJobRuntime runtime) throws Exception {
     DataStream<String> input =
         runtime.env.fromSource(
-            runtime.source("wordInput", String.class),
+            source(runtime, "wordInput", String.class),
             WatermarkStrategy.noWatermarks(),
             "wordInput");
 
-    input
-        .map(String::toUpperCase)
-        .sinkTo(runtime.sink("wordOutput", String.class))
-        .name("wordOutput");
+    DataStream<String> output = input.map(String::toUpperCase);
+
+    output.sinkTo(sink(runtime, "wordOutput", String.class)).name("wordOutput");
   }
 }
 ```
@@ -222,6 +264,90 @@ runtime.sink()                      SinkFactory
 runtime.source(sourceId, type)      按配置创建 Source
 runtime.sink(sinkId, type)          按配置创建 Sink
 ```
+
+`AbstractManualSourceSinkDataStreamJob` 提供的快捷方法：
+
+```text
+sourceIds(runtime)                  已启用的配置化 source id
+sinkIds(runtime)                    已启用的配置化 sink id
+sourceEnabled(runtime, sourceId)    判断某个 source 是否启用
+sinkEnabled(runtime, sinkId)        判断某个 sink 是否启用
+source(runtime, sourceId, type)     按配置创建原生 Source
+sink(runtime, sinkId, type)         按配置创建原生 Sink
+```
+
+不同 DataStream 作业类型装配 source 时保持统一，都显式使用 `runtime.env.fromSource(...)`：
+
+```java
+runtime.env
+    .fromSource(mySource, WatermarkStrategy.noWatermarks(), "my-source")
+    .name("my-source");
+stream.sinkTo(new MyCustomSink()).name("my-sink");
+```
+
+也可以混合使用：source 使用配置文件，sink 使用业务代码自定义实现。
+
+```java
+@AutoService(StreamParkJob.class)
+public class ConfiguredSourceCustomSinkDataStreamJob
+    extends AbstractManualSourceSinkDataStreamJob {
+
+  @Override
+  public String flinkJobName() {
+    return "configuredSourceCustomSink";
+  }
+
+  @Override
+  public void handle(DataStreamJobRuntime runtime) {
+    runtime.env
+        .fromSource(
+            source(runtime, "wordInput", String.class),
+            WatermarkStrategy.noWatermarks(),
+            "wordInput")
+        .map(String::toUpperCase)
+        .sinkTo(new MyCustomSink())
+        .name("customSink");
+  }
+}
+```
+
+对应配置只声明 source：
+
+```yaml
+source:
+  wordInput:
+    enabled: true
+    type: kafka
+    topic: wordcount-input
+    group:
+      id: configured-source-custom-sink
+```
+
+多 source / sink 可以通过配置控制是否启用：
+
+```yaml
+source:
+  mainInput:
+    enabled: true
+    type: kafka
+    topic: main-topic
+  replayInput:
+    enabled: false
+    type: kafka
+    topic: replay-topic
+
+sink:
+  kafkaOutput:
+    enabled: true
+    type: kafka
+    topic: output-topic
+  debugOutput:
+    enabled: false
+    type: kafka
+    topic: debug-topic
+```
+
+`enabled` 默认值为 `true`。禁用后的 source/sink 不会出现在 `sourceIds(runtime)` / `sinkIds(runtime)` 中；如果直接获取已禁用的 id，框架会抛出明确异常。
 
 ### 4.3 Kafka Source/Sink 配置
 
@@ -269,6 +395,24 @@ properties.*                      Kafka 原生 properties
 preflight.enabled                 是否启动前检查 topic 元数据，默认 true
 ```
 
+Kafka source 使用 `KafkaRecordDeserializationSchema` 反序列化完整 `ConsumerRecord<byte[], byte[]>`。默认行为：
+
+```text
+source(..., String.class)              输出 Kafka value 的 UTF-8 字符串
+source(..., MyPojo.class)              将 Kafka value 当作 JSON 反序列化为 MyPojo
+source(..., KafkaRecordMessage.class)  输出包含 key/value/topic/partition/offset/timestamp/headers 的消息对象
+```
+
+需要 Kafka key 或 offset 时：
+
+```java
+DataStream<KafkaRecordMessage> input =
+    runtime.env.fromSource(
+        source(runtime, "wordInput", KafkaRecordMessage.class),
+        WatermarkStrategy.noWatermarks(),
+        "wordInput");
+```
+
 如果没有在 source/sink 内配置 `bootstrap.servers`，会读取系统属性或 classpath properties 中的：
 
 ```text
@@ -311,14 +455,14 @@ src/main/resources/stream/mySqlJob/sql/002_create_sink.sql
 src/main/resources/stream/mySqlJob/sql/003_insert.sql
 ```
 
-框架会按文件名排序执行 `.sql` 文件。
+框架会按文件名排序执行 `.sql` 文件。每个 `.sql` 文件只放一条 SQL 语句；如果需要多条 SQL，请拆成多个文件。
 
 执行规则：
 
 ```text
 SET 语句会写入 TableConfig
-INSERT 语句会加入 StatementSet，最后统一 execute
-非 INSERT 语句会直接 executeSql
+其他语句会直接 executeSql
+文件末尾分号可有可无
 ```
 
 ### 5.2 SQL 示例
@@ -424,6 +568,132 @@ destroy()       资源释放
 runtime.streamEnv  DataStreamContext
 runtime.tableEnv   StreamTableSqlContext
 runtime.parameter()
+```
+
+### 7.1 DataStream View 字段名转换
+
+Java Bean 通常使用驼峰字段，例如 `wordLength`；库表字段通常使用大写下划线，例如 `WORD_LENGTH`。StreamTable 作业可以开启自动字段名转换，让 POJO 字段映射成数据库风格列名。
+
+配置方式：
+
+```yaml
+app:
+  table:
+    view:
+      field-name-conversion:
+        enabled: true
+```
+
+开启后：
+
+```java
+public static final class WordRecord {
+  public String word;
+  public int wordLength;
+}
+
+runtime.tableEnv.createTemporaryView("word_view", words);
+```
+
+会等价于使用 `Schema.newBuilder().columnByExpression(...)` 注册字段：
+
+```text
+word       -> WORD
+wordLength -> WORD_LENGTH
+```
+
+SQL 中可以直接使用数据库风格字段名：
+
+```sql
+SELECT WORD, WORD_LENGTH
+FROM word_view
+```
+
+如果不希望全局开启，也可以在单次调用中显式控制：
+
+```java
+runtime.tableEnv.createTemporaryView("word_view", words, true);
+runtime.tableEnv.fromDataStream(words, true);
+```
+
+该能力主要面向 Java Bean / POJO 类型。简单类型、Row、Tuple 或 Flink 内置类型建议继续显式传入 `Schema`。
+
+配置 Kafka source、DataStream map 后转 Table view，再由开发者显式执行 SQL 文件的样例：
+
+```java
+@AutoService(StreamParkJob.class)
+public class KafkaMapToTableInsertStreamTableJob extends AbstractStreamTableJob {
+
+  @Override
+  public String flinkJobName() {
+    return "kafkaMapToTableInsert";
+  }
+
+  @Override
+  public void handle(StreamTableJobRuntime runtime) throws Exception {
+    DataStream<WordRecord> words =
+        runtime.streamEnv
+            .fromSource(
+                runtime.source("wordInput", String.class),
+                WatermarkStrategy.noWatermarks(),
+                "wordInput")
+            .map(value -> new WordRecord(value.toUpperCase(), value.length()))
+            .returns(WordRecord.class);
+
+    runtime.tableEnv.createTemporaryView("word_view", words);
+    executeSql(runtime, "001_create_print_sink.sql");
+    executeSql(runtime, "002_insert_word.sql");
+  }
+}
+```
+
+对应作业配置：
+
+```yaml
+job:
+  type: flinkstreamtable
+  name: kafkaMapToTableInsert
+
+app:
+  table:
+    view:
+      field-name-conversion:
+        enabled: true
+```
+
+SQL 文件放在作业目录下。`executeSql(runtime, "001_create_print_sink.sql")` 会自动读取当前作业目录下的 `sql/001_create_print_sink.sql` 后交给 Table 环境执行：
+
+```text
+src/main/resources/stream/kafkaMapToTableInsert/sql/001_create_print_sink.sql
+src/main/resources/stream/kafkaMapToTableInsert/sql/002_insert_word.sql
+```
+
+这种方式不会假定 SQL 一定最后执行。开发者可以在任意阶段调用：
+
+```text
+runtime.loadSql("query.sql")        通用方法，只读取 SQL 内容
+loadSql(runtime, "query.sql")       StreamTable 基类快捷方法，只读取 SQL 内容
+executeSql(runtime, "insert.sql")   读取并执行单个 SQL 文件
+executeAllSql(runtime)              按文件名排序执行当前作业 sql 目录下所有 SQL 文件
+```
+
+`001_create_print_sink.sql`：
+
+```sql
+CREATE TEMPORARY TABLE print_word_sink (
+  WORD STRING,
+  WORD_LENGTH INT
+) WITH (
+  'connector' = 'print'
+);
+```
+
+`002_insert_word.sql`：
+
+```sql
+INSERT INTO print_word_sink
+SELECT WORD, WORD_LENGTH
+FROM word_view;
 ```
 
 ## 8. 本地运行
@@ -548,27 +818,46 @@ yarn application -list
 
 ### 10.2 基础提交命令
 
+YARN Application 模式下，JobManager / TaskManager 内存、slot、队列、classloader 等
+`-D` 参数会在 Flink CLI 创建集群时被读取。此时业务 main class 还没有启动，
+因此 `UnifiedJobMain` 在 jar 内读取 `application.yaml` 已经太晚。
+
+如果这些参数维护在 `stream/{jobName}/application.yaml` 的 `flink.property.*` 下，
+需要先从 job jar 中展开为 Flink CLI 参数：
+
+```bash
+JOB_JAR=flink-example/target/flink-example-1.0-SNAPSHOT-job.jar
+JOB_NAME=kafkaWordCount
+
+FLINK_RUN_OPTIONS=$(
+  java -cp "$JOB_JAR" \
+    com.bocom.rdss.core.streaming.launcher.submit.FlinkRunOptionsPrinter \
+    --jobName "$JOB_NAME"
+)
+```
+
+然后提交：
+
 ```bash
 flink run-application \
   -t yarn-application \
-  -Dparallelism.default=1 \
-  -Djobmanager.memory.process.size=1024m \
-  -Dtaskmanager.memory.process.size=2048m \
-  -Dtaskmanager.numberOfTaskSlots=2 \
-  -Denv.java.opts.all=-Dstreaming.profiles.active=prd \
+  $FLINK_RUN_OPTIONS \
   -c com.bocom.rdss.core.streaming.launcher.entry.UnifiedJobMain \
-  flink-example/target/flink-example-1.0-SNAPSHOT-job.jar \
-  --jobName kafkaWordCount
+  "$JOB_JAR" \
+  --jobName "$JOB_NAME"
 ```
 
 说明：
 
 ```text
 -t yarn-application                         使用 YARN Application 模式
+$FLINK_RUN_OPTIONS                          从 jar 内 application.yaml 展开的 flink.property.*
 -c UnifiedJobMain                           使用框架统一入口
--Denv.java.opts.all=-Dstreaming...=prd      让应用侧 JVM 使用 prd profile
 --jobName kafkaWordCount                    读取 stream/kafkaWordCount/application.yaml
 ```
+
+注意：`FlinkRunOptionsPrinter` 会逐行输出 `-Dkey=value`，适合命令替换后作为 shell 参数展开。
+为了避免 shell 参数拆分歧义，`flink.property.*` 的 key 和 value 不应包含空白字符。
 
 如果提交 jar 不是 fat jar，需要额外提供 core 和依赖。例如通过 `-C` 添加 classpath URL：
 
@@ -695,5 +984,5 @@ Kafka/Hive/Jackson/SnakeYAML 等依赖是否在 classpath 中
 job.type 是否为 flinksql/sql/table，或自定义 TableSqlJob.autoExecuteSqlFiles() 是否返回 true
 SQL 文件是否位于 stream/{jobName}/sql/*.sql
 文件名排序是否符合执行顺序
-INSERT 语句是否完整以分号结尾
+是否遵守单文件单 SQL 语句
 ```

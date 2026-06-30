@@ -27,6 +27,7 @@ import java.util.Properties;
 public final class ConnectorConfig {
 
   private static final String TYPE_KEY = "type";
+  private static final String ENABLED_KEY = "enabled";
 
   private final String id;
   private final String type;
@@ -44,6 +45,10 @@ public final class ConnectorConfig {
 
   public String type() {
     return type;
+  }
+
+  public boolean enabled() {
+    return Boolean.parseBoolean(get(ENABLED_KEY, "true"));
   }
 
   public Map<String, String> options() {

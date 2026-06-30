@@ -17,8 +17,6 @@
 
 package com.bocom.rdss.core.streaming.launcher.util;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.util.Objects;
 import java.util.Properties;
 
@@ -46,24 +44,17 @@ public final class PropertiesUtil {
   public static Properties load(String profile) {
     String normalizedProfile = normalizeProfile(profile);
     String resourcePath = String.format(CONFIG_PATH_TEMPLATE, normalizedProfile);
-    ClassLoader classLoader = Thread.currentThread().getContextClassLoader();
-    if (classLoader == null) {
-      classLoader = PropertiesUtil.class.getClassLoader();
-    }
-
-    try (InputStream inputStream = classLoader.getResourceAsStream(resourcePath)) {
-      if (inputStream == null) {
-        throw new IllegalArgumentException(
-            "Profile properties file not found: "
-                + resourcePath
-                + ". Please add it under src/main/resources/config or set -D"
-                + PROFILE_KEY
-                + "=dev.");
-      }
-      Properties properties = new Properties();
-      properties.load(inputStream);
-      return properties;
-    } catch (IOException e) {
+    try {
+      return ClasspathResourceUtil.loadProperties(resourcePath, resourcePath, PropertiesUtil.class);
+    } catch (IllegalArgumentException e) {
+      throw new IllegalArgumentException(
+          "Profile properties file not found: "
+              + resourcePath
+              + ". Please add it under src/main/resources/config or set -D"
+              + PROFILE_KEY
+              + "=dev.",
+          e);
+    } catch (Exception e) {
       throw new IllegalArgumentException("Failed to load profile properties: " + resourcePath, e);
     }
   }

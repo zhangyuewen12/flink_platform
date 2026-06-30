@@ -17,24 +17,21 @@
 
 package com.bocom.rdss.core.streaming.launcher.api;
 
-import com.bocom.rdss.core.streaming.launcher.runtime.StreamTableJobRuntime;
-import com.bocom.rdss.core.streaming.launcher.sql.TableSqlExecutor;
-
-/** Template for jobs that build DataStream views first and then execute sorted job SQL scripts. */
-public abstract class AbstractSqlDrivenStreamTableJob extends AbstractStreamTableSqlJob {
+/**
+ * Base class for DataStream jobs whose source and sink are both created from application.yaml.
+ */
+public abstract class AbstractConfiguredSourceSinkDataStreamJob<IN, OUT>
+    implements SimpleDataStreamJob<IN, OUT> {
 
   @Override
-  public final void handle(StreamTableJobRuntime runtime) throws Exception {
-    TableSqlExecutor.requireJobSqlResources(runtime.parameter());
-    registerViews(runtime);
-    beforeSql(runtime);
-    TableSqlExecutor.executeDiscoveredSql(runtime);
-    afterSql(runtime);
+  @SuppressWarnings("unchecked")
+  public Class<IN> inputType() {
+    return (Class<IN>) String.class;
   }
 
-  protected abstract void registerViews(StreamTableJobRuntime runtime) throws Exception;
-
-  protected void beforeSql(StreamTableJobRuntime runtime) throws Exception {}
-
-  protected void afterSql(StreamTableJobRuntime runtime) throws Exception {}
+  @Override
+  @SuppressWarnings("unchecked")
+  public Class<OUT> outputType() {
+    return (Class<OUT>) String.class;
+  }
 }

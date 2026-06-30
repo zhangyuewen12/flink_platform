@@ -17,8 +17,60 @@
 
 package com.bocom.rdss.core.streaming.launcher.api;
 
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.Set;
+import java.util.stream.Collectors;
+
 public enum JobType {
-  DATA_STREAM,
-  SQL,
-  STREAM_TABLE
+  DATA_STREAM("flinkstreaming", "datastream", "streaming"),
+  SQL("flinksql", "sql", "table"),
+  STREAM_TABLE("flinkstreamtable", "streamtable", "streamtablesql");
+
+  private static final Set<String> SUPPORTED_VALUES =
+      Collections.unmodifiableSet(collectSupportedValues());
+
+  private final String value;
+  private final Set<String> aliases;
+
+  JobType(String value, String... aliases) {
+    this.value = value;
+    Set<String> normalizedValues = new LinkedHashSet<>();
+    normalizedValues.add(normalize(value));
+    for (String alias : aliases) {
+      normalizedValues.add(normalize(alias));
+    }
+    this.aliases = Collections.unmodifiableSet(normalizedValues);
+  }
+
+  public String value() {
+    return value;
+  }
+
+  public static JobType fromValue(String value) {
+    String normalized = normalize(value);
+    for (JobType jobType : values()) {
+      if (jobType.aliases.contains(normalized)) {
+        return jobType;
+      }
+    }
+    throw new IllegalArgumentException(
+        "Unsupported job.type: " + value + ". Supported values: " + supportedValues());
+  }
+
+  public static String supportedValues() {
+    return SUPPORTED_VALUES.stream().sorted().collect(Collectors.joining(", "));
+  }
+
+  private static Set<String> collectSupportedValues() {
+    Set<String> supportedValues = new LinkedHashSet<>();
+    for (JobType jobType : values()) {
+      supportedValues.addAll(jobType.aliases);
+    }
+    return supportedValues;
+  }
+
+  private static String normalize(String value) {
+    return value == null ? "" : value.trim().toLowerCase().replace("-", "").replace("_", "");
+  }
 }
